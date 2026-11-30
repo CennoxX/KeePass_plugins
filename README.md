@@ -27,7 +27,8 @@ Each plugin in `plugins.json` looks like this:
   "download": "https://github.com/example/repo/releases/latest/download/{major}.{minor}.{patch}.plgx",
   "website": "https://example.com",
   "updateUrl": "https://example.com/version.txt",
-  "version": "1.0.0"
+  "version": "1.0.0",
+  "pluginName": "Example Plugin"
 }
 ```
 
@@ -47,6 +48,7 @@ Each plugin in `plugins.json` looks like this:
 | website     | Plugin homepage          |
 | updateUrl   | Version check URL        |
 | version     | Latest known version     |
+| pluginName  | Name of the installed plugin in KeePass |
 
 ## License
 This project is licensed under the [MIT License](LICENSE).

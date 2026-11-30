@@ -1,4 +1,5 @@
 import { DOMParser } from "jsr:@b-fuze/deno-dom";
+import { unzipSync, gunzipSync } from "npm:fflate@0.8.2";
 
 async function main() {
   var sourceText = await fetch("https://keepass.info/plugins.html").then(i => i.text());
@@ -76,8 +77,14 @@ function getForks(node, id, title, language, description, note, similar, group, 
     description += forkInfo[1] ? "\n" + forkInfo[1].replace(")","") : "";
     id += "_fork";
     title += " (fork)"
-    var website = b.parentElement.querySelector("a")?.getAttribute("href");
-    return {id, title, authors, language, description, note, similar, group, sourceCode, download, website};
+    // The fork's link is the first <a> after the "Fork" label (not the first
+    // link of the cell, which belongs to the original plugin or its author).
+    var link = b.nextElementSibling;
+    while (link && link.tagName != "A")
+      link = link.nextElementSibling;
+    var website = link?.getAttribute("href") ?? null;
+    // A fork is a separate project: don't inherit the original's files.
+    return {id, title, authors, language, description, note, similar, group, sourceCode: null, download: null, website};
   });
 }
 
@@ -90,6 +97,7 @@ async function enrichPluginData(plugins) {
       plugin = await enrichSourceForgeData(plugin);
     }
     plugin = await enrichVersionData(plugin);
+    plugin = await enrichPluginName(plugin);
     return plugin;
   }));
 }
@@ -118,9 +126,11 @@ async function enrichGitHubData(plugin) {
     if (!plugin.download) {
       var release = await fetch(`https://api.github.com/repos/${repo}/releases/latest`, { headers }).then(r => r.json());
       var browserDownloadUrls = release.assets?.map(i => i.browser_download_url);
-      plugin.download = browserDownloadUrls?.find(i => i.endsWith(".plgx")) ?? browserDownloadUrls?.find(i => i.endsWith(".dll")) ?? browserDownloadUrls?.find(i => i.endsWith(".zip"));
+      var zips = browserDownloadUrls?.filter(i => i.endsWith(".zip") && !/source|[-_.]src\b|extension/i.test(i.split("/").pop()));
+      plugin.download = browserDownloadUrls?.find(i => i.endsWith(".plgx")) ?? browserDownloadUrls?.find(i => i.endsWith(".dll"))
+        ?? zips?.find(i => /plugin/i.test(i.split("/").pop())) ?? zips?.[0];
       if (!plugin.download) {
-        var filePath = tree.find(i => i.path.endsWith(".plgx"))?.path ?? tree.find(i => i.path.endsWith(".dll") && !i.path.match(/\/(References|KeePass|libs)\//))?.path;
+        var filePath = tree.find(i => i.path.endsWith(".plgx"))?.path ?? tree.find(i => i.path.endsWith(".dll") && !i.path.match(/(^|\/)(References|KeePass|libs?|packages|artifacts|obj)\//i) && !i.path.match(/(^|\/)(KeePass|api-ms-win)[^/]*\.dll$/i))?.path;
         if (filePath) {
           plugin.download = await fetch(`https://api.github.com/repos/${repo}/contents/${filePath}`, { headers }).then(r => r.json()).then(d => d.download_url);
         }
@@ -132,15 +142,39 @@ async function enrichGitHubData(plugin) {
 
 async function enrichSourceForgeData(plugin) {
   if (plugin.website?.includes("sourceforge.net/projects")) {
-    plugin.download = plugin.website + "files/latest/download";
-    var resp = await fetch(plugin.website + "/rss").then(response => response.text());
+    plugin.download = plugin.website.replace(/\/?$/, "/") + "files/latest/download";
+    var resp = await fetch(plugin.website.replace(/\/?$/, "/") + "rss?path=/").then(response => response.text());
     var doc = new DOMParser().parseFromString(resp, "text/html");
-    var version = (doc.querySelector('[url$=".plgx/download"]') ?? doc.querySelector('[url$=".dll/download"]') ?? doc.querySelector('[url$=".zip/download"]'))?.getAttribute("url")?.match(/(\d+(\.\d+){1,3})/)?.[1];
-    if (version) {
-      plugin.version = version;
+    // Newest plugin file (feed is newest first); skip source archives, since
+    // "files/latest/download" may point to a readme or the source code.
+    var urls = [...doc.querySelectorAll("[url]")].map(i => i.getAttribute("url"))
+      .filter(u => !/source|(^|[^a-z0-9])src([^a-z0-9]|$)/i.test(decodeURIComponent(u.replace(/^.*?\/files\//, ""))));
+    var file = urls.find(u => u.endsWith(".plgx/download")) ?? urls.find(u => u.endsWith(".dll/download")) ?? urls.find(u => u.endsWith(".zip/download"));
+    if (file) {
+      plugin.download = file;
+      var version = file.replace(/^.*?\/files\//, "").match(/(\d+(\.\d+){1,3})/)?.[1];
+      if (version)
+        plugin.version = version;
     }
   }
   return plugin;
+}
+
+/**
+ * Replaces every occurrence of the version in the file part of a URL by
+ * placeholders, e.g. ".../files/v6.9.4/WebAutoType-v6.9.4.zip/download" ->
+ * ".../files/v{major}.{minor}.{patch}/WebAutoType-v{major}.{minor}.{patch}.zip/download".
+ * Host, project and repository names are left alone.
+ */
+function templateVersion(url, version) {
+  if (!url || !version)
+    return url;
+  var m = url.match(/^(.*?\/files\/|.*?\/releases\/(?:latest\/)?download\/|.*\/)(.*)$/);
+  var prefix = m ? m[1] : "", rest = m ? m[2] : url;
+  var template = version.split(".").map((num, i) => ["{major}", "{minor}", "{patch}", "{revision}"][i] || num).join(".");
+  // only whole version numbers, not e.g. "1.0" inside "11.0.2"
+  var escaped = version.replace(/\./g, "\\.");
+  return prefix + rest.replace(new RegExp(`(?<!\\d)(?<!\\d\\.)${escaped}(?!\\d|\\.\\d)`, "g"), template);
 }
 
 async function enrichVersionData(plugin) {
@@ -148,12 +182,12 @@ async function enrichVersionData(plugin) {
   if (version) {
     plugin.version ??= version;
     if (version == plugin.sourceCode?.match(/(\d+(\.\d+){1,3})/)?.[1]) {
-      plugin.sourceCode = plugin.sourceCode?.replace(version, match => match.split(".").map((num, i) => ["{major}", "{minor}", "{patch}", "{revision}"][i] || num).join("."));
+      plugin.sourceCode = templateVersion(plugin.sourceCode, version);
     }
     if (plugin.download?.includes("github.com")) {
       plugin.download = plugin.download?.replace(/\/releases\/download\/[^/]+/, "/releases/latest/download");
     }
-    plugin.download = plugin.download?.replace(version, match => match.split(".").map((num, i) => ["{major}", "{minor}", "{patch}", "{revision}"][i] || num).join("."));
+    plugin.download = templateVersion(plugin.download, version);
     return plugin;
   }
   if (plugin.updateUrl) {
@@ -166,4 +200,217 @@ async function enrichVersionData(plugin) {
   return plugin;
 }
 
-main();
+// ---------------------------------------------------------------------------
+// pluginName: the name KeePass shows for the installed plugin
+// (FileVersionInfo.FileDescription = [assembly: AssemblyTitle]). It lets
+// plugin managers match installed plugins to catalog entries deterministically.
+// ---------------------------------------------------------------------------
+
+const PLACEHOLDERS = ["major", "minor", "patch", "revision"];
+
+async function enrichPluginName(plugin) {
+  try {
+    var name = await getNameFromDownload(plugin);
+    name ??= await getNameFromUpdateUrl(plugin);
+    if (name)
+      plugin.pluginName = name;
+  } catch (e) {
+    console.warn(`pluginName ${plugin.id}: ${e.message}`);
+  }
+  return plugin;
+}
+
+function resolveDownloadUrl(plugin) {
+  if (!plugin.download)
+    return null;
+  var hasTemplate = /\{(major|minor|patch|revision)\}/.test(plugin.download);
+  if (hasTemplate && !plugin.version)
+    return null;
+  var parts = (plugin.version ?? "").split(".");
+  return plugin.download.replace(/\{(major|minor|patch|revision)\}/g, (_, p) => parts[PLACEHOLDERS.indexOf(p)] ?? "0");
+}
+
+async function getNameFromDownload(plugin) {
+  var url = resolveDownloadUrl(plugin);
+  if (!url)
+    return null;
+  var resp = await fetch(url, { headers: { "User-Agent": "KeePass_plugins catalog" } });
+  if (!resp.ok)
+    throw new Error(`HTTP ${resp.status} for ${url}`);
+  var bytes = new Uint8Array(await resp.arrayBuffer());
+  var candidates = pluginsInFile(bytes, url);
+  if (candidates.length && !candidates.some(c => c.isPlugin)) {
+    // e.g. a dependency picked from a repository without releases
+    console.warn(`${plugin.id}: download is not a KeePass plugin, removed (${url})`);
+    plugin.download = null;
+    return null;
+  }
+  return pickCandidate(candidates, plugin);
+}
+
+/** Returns [{name, isPlugin}] for the plugin assemblies in a .plgx/.dll/.zip. */
+function pluginsInFile(bytes, fileName) {
+  if (isZip(bytes)) {
+    var entries = unzipSync(bytes);
+    var paths = Object.keys(entries).filter(p => !/(^|\/)(src|source|sources)\//i.test(p) && !/-source/i.test(p));
+    var plgx = paths.filter(p => /\.plgx$/i.test(p));
+    var list = plgx.length ? plgx : paths.filter(p => /\.dll$/i.test(p));
+    return list.flatMap(p => pluginsInFile(entries[p], p));
+  }
+  if (isPlgx(bytes))
+    return [nameFromPlgx(bytes)].filter(Boolean);
+  if (isPe(bytes)) {
+    var desc = readVersionString(bytes, "FileDescription");
+    var product = readVersionString(bytes, "ProductName");
+    var baseName = fileName.split(/[\/?#]/).filter(s => /\.dll$/i.test(s)).pop()?.replace(/\.dll$/i, "");
+    var name = desc?.trim() || baseName;
+    return name ? [{ name, isPlugin: product?.trim() == "KeePass Plugin" }] : [];
+  }
+  return [];
+}
+
+function pickCandidate(candidates, plugin) {
+  if (!candidates.length)
+    return null;
+  // KeePass only loads assemblies whose product name is "KeePass Plugin".
+  var plugins = candidates.filter(c => c.isPlugin);
+  var list = plugins.length ? plugins : candidates;
+  if (list.length == 1)
+    return list[0].name;
+  var norm = s => (s ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
+  var keys = [norm(plugin.title.replace(/\(fork\)/i, "")), norm(plugin.id.replace(/_fork$/, ""))];
+  return (list.find(c => keys.includes(norm(c.name))) ?? list.find(c => keys.some(k => k && norm(c.name).includes(k))) ?? list[0]).name;
+}
+
+const isZip = b => b[0] == 0x50 && b[1] == 0x4B && b[2] == 0x03 && b[3] == 0x04;
+const isPlgx = b => b[0] == 0x19 && b[1] == 0x07 && b[2] == 0xD9 && b[3] == 0x65;
+const isPe = b => b[0] == 0x4D && b[1] == 0x5A;
+
+function decodeText(bytes) {
+  var text = new TextDecoder("utf-8").decode(bytes);
+  if (text.includes("�"))
+    text = new TextDecoder("windows-1252").decode(bytes);
+  return text.replace(/^﻿/, "");
+}
+
+/**
+ * PLGX: header (3 x uint32), then fields (uint16 type, uint32 size, data).
+ * Type 2 = base file name, type 4 = file (nested fields: 1 = path, 2 = gzip data).
+ */
+function nameFromPlgx(bytes) {
+  var dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  var o = 12, baseName = null, files = [];
+  while (o + 6 <= bytes.length) {
+    var type = dv.getUint16(o, true), size = dv.getUint32(o + 2, true);
+    var data = bytes.subarray(o + 6, o + 6 + size);
+    o += 6 + size;
+    if (type == 0)
+      break;
+    if (type == 2)
+      baseName = new TextDecoder().decode(data);
+    if (type == 4) {
+      var i = 0, path = null, content = null;
+      while (i + 6 <= data.length) {
+        var t = dv.getUint16(data.byteOffset - bytes.byteOffset + i, true);
+        var s = dv.getUint32(data.byteOffset - bytes.byteOffset + i + 2, true);
+        var d = data.subarray(i + 6, i + 6 + s);
+        i += 6 + s;
+        if (t == 0) break;
+        if (t == 1) path = new TextDecoder().decode(d);
+        if (t == 2) content = d;
+      }
+      if (path && content)
+        files.push({ path, content });
+    }
+  }
+  var read = f => decodeText(f.content[0] == 0x1F && f.content[1] == 0x8B ? gunzipSync(f.content) : f.content);
+  // Like KeePass: a classic project compiles only its <Compile Include> items;
+  // otherwise (SDK-style project) all source files are compiled, including
+  // a generated obj/.../AssemblyInfo.cs.
+  var normPath = p => p.replace(/\\/g, "/").replace(/^\.\//, "").toLowerCase();
+  var csproj = files.find(f => /\.(cs|vb)proj$/i.test(f.path));
+  var csprojText = csproj ? read(csproj) : "";
+  var compileItems = [...csprojText.matchAll(/<Compile\s+Include="([^"]+)"/gi)].map(m => normPath(m[1]));
+  var sources = files.filter(f => /\.(cs|vb)$/i.test(f.path) && (compileItems.length ? compileItems.includes(normPath(f.path)) : true))
+    .map(f => ({ path: f.path, text: read(f) }))
+    .sort((a, b) => /assemblyinfo/i.test(b.path) - /assemblyinfo/i.test(a.path));
+  // Attribute argument: a string literal or a constant (e.g. Settings.ProductName)
+  var attr = (text, attrName) => {
+    var m = text.match(new RegExp(`^\\s*[\\[<]\\s*assembly\\s*:\\s*(?:System\\.Reflection\\.)?${attrName}(?:Attribute)?\\s*\\(\\s*(?:"((?:[^"\\\\]|\\\\.)*)"|([A-Za-z_][\\w.]*))\\s*\\)`, "im"));
+    if (!m)
+      return undefined;
+    if (m[1] != null)
+      return m[1];
+    var constName = m[2].split(".").pop();
+    for (var s of sources) {
+      var c = s.text.match(new RegExp(`\\bconst\\s+string\\s+${constName}\\s*=\\s*"((?:[^"\\\\]|\\\\.)*)"`))
+        ?? s.text.match(new RegExp(`\\bConst\\s+${constName}\\s+As\\s+String\\s*=\\s*"([^"]*)"`, "i"));
+      if (c)
+        return c[1];
+    }
+    return undefined;
+  };
+  var title = undefined, product = undefined;
+  for (var f of sources) {
+    title ??= attr(f.text, "AssemblyTitle");
+    product ??= attr(f.text, "AssemblyProduct");
+    if (title !== undefined && product !== undefined)
+      break;
+  }
+  if (!title?.trim()) {
+    // KeePass falls back to the assembly's file name
+    title = csprojText.match(/<AssemblyName>([^<]+)<\/AssemblyName>/i)?.[1] || baseName;
+  }
+  return title ? { name: title.trim(), isPlugin: product == null || product.trim() == "KeePass Plugin" } : null;
+}
+
+/** Reads a string (e.g. "FileDescription") from a PE file's version resource. */
+function readVersionString(bytes, key) {
+  var keyBytes = new Uint8Array([...key + "\0"].flatMap(c => [c.charCodeAt(0), 0]));
+  var dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  for (var idx = indexOf(bytes, keyBytes, 6); idx != -1; idx = indexOf(bytes, keyBytes, idx + 2)) {
+    // String structure: wLength, wValueLength, wType, szKey, padding, value
+    var start = idx - 6;
+    var wLength = dv.getUint16(start, true), wValueLength = dv.getUint16(start + 2, true), wType = dv.getUint16(start + 4, true);
+    if (wType > 1 || wLength < 6 + keyBytes.length || wLength > 4096)
+      continue;
+    var valueStart = start + ((6 + keyBytes.length + 3) & ~3);
+    var chars = [];
+    for (var p = valueStart; p + 1 < bytes.length && chars.length < wValueLength; p += 2) {
+      var c = dv.getUint16(p, true);
+      if (c == 0) break;
+      chars.push(c);
+    }
+    return String.fromCharCode(...chars);
+  }
+  return null;
+}
+
+function indexOf(haystack, needle, from) {
+  outer: for (var i = from; i <= haystack.length - needle.length; i++) {
+    for (var j = 0; j < needle.length; j++)
+      if (haystack[i + j] != needle[j]) continue outer;
+    return i;
+  }
+  return -1;
+}
+
+/** Version files (":\nName:1.2.3\n:") contain the name KeePass matches against. */
+async function getNameFromUpdateUrl(plugin) {
+  if (!plugin.updateUrl)
+    return null;
+  var text = await fetch(plugin.updateUrl).then(r => r.text());
+  var names = [];
+  for (var line of text.replace(/\r/g, "").split("\n")) {
+    line = line.trim();
+    if (line == ":") { if (names.length) break; continue; }
+    var m = line.match(/^([^:]+?)\s*:\s*v?\d+(\.\d+){0,3}\s*$/);
+    if (m) names.push(m[1].trim());
+  }
+  return pickCandidate(names.map(name => ({ name, isPlugin: true })), plugin);
+}
+
+export { pluginsInFile, pickCandidate, resolveDownloadUrl, enrichPluginName, getForks, extractPlugins };
+
+if (import.meta.main)
+  main();
