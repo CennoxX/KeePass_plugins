@@ -245,6 +245,10 @@ async function getNameFromDownload(plugin) {
     plugin.download = null;
     return null;
   }
+  // SHA-256 of the file behind the download URL (for the catalog version),
+  // so clients can verify their download.
+  var digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
+  plugin.sha256 = [...digest].map(b => b.toString(16).padStart(2, "0")).join("");
   return pickCandidate(candidates, plugin);
 }
 

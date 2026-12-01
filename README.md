@@ -28,7 +28,8 @@ Each plugin in `plugins.json` looks like this:
   "website": "https://example.com",
   "updateUrl": "https://example.com/version.txt",
   "version": "1.0.0",
-  "pluginName": "Example Plugin"
+  "pluginName": "Example Plugin",
+  "sha256": "3f2a…"
 }
 ```
 
@@ -49,6 +50,7 @@ Each plugin in `plugins.json` looks like this:
 | updateUrl   | Version check URL        |
 | version     | Latest known version     |
 | pluginName  | Name of the installed plugin in KeePass |
+| sha256      | SHA-256 of the download file for `version` |
 
 ## License
 This project is licensed under the [MIT License](LICENSE).
