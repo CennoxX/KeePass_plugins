@@ -275,9 +275,13 @@
     "note": "KeePass 2.x already has built-in support for local files and files accessible\nvia standard protocols (FTP, HTTP, HTTPS, WebDAV, ...), see the help pages\n'Loading/Saving From/To URL' and\n'Synchronization' for details.\nThe KeeAnywhere plugin is only required when using online storage providers\nthat are not accessible via standard protocols.",
     "similar": [],
     "group": "I/O & Synchronization",
-    "sourceCode": null,
-    "download": null,
-    "website": "https://keeanywhere.de/"
+    "sourceCode": "https://github.com/Kyrodan/KeeAnywhere",
+    "download": "https://github.com/Kyrodan/KeeAnywhere/releases/latest/download/KeeAnywhere-{major}.{minor}.{patch}.plgx",
+    "website": "https://keeanywhere.de/",
+    "updateUrl": "https://raw.githubusercontent.com/Kyrodan/KeeAnywhere/master/version_manifest.txt",
+    "version": "2.3.0",
+    "sha256": "485bf8b86406e45851946c0b621f42cb6e25235da2ca1e929a27ad07de7aee26",
+    "pluginName": "KeeAnywhere"
   },
   {
     "id": "pdsync",
@@ -520,6 +524,7 @@
     "download": "https://sourceforge.net/projects/pwm2keypass/files/pwm2keepass.plgx/download",
     "website": "https://sourceforge.net/projects/pwm2keypass/",
     "sha256": "f7c4487960d4bde43feccc76f6e7b67659b2c41ff3c1994eb98f43ac51cd3b5f",
+    "version": "1.0.0.0",
     "pluginName": "pwm2keepass"
   },
   {
@@ -578,8 +583,11 @@
     "similar": [],
     "group": "Utilities",
     "sourceCode": null,
-    "download": null,
-    "website": "https://keepass.info/extensions/v2/keeresize/"
+    "download": "https://keepass.info/extensions/v2/keeresize/KeeResize-{major}.{minor}.zip",
+    "website": "https://keepass.info/extensions/v2/keeresize/",
+    "version": "1.14",
+    "sha256": "f8607d6060b44c778a08b9a7e6349c8409de7094230b11fe12accd408d3499de",
+    "pluginName": "KeeResize"
   },
   {
     "id": "keetheme",
@@ -867,9 +875,13 @@
       "kphelper"
     ],
     "group": "Integration & Transfer",
-    "sourceCode": null,
-    "download": null,
-    "website": null
+    "sourceCode": "https://github.com/yusei36/KeePassPasskey",
+    "download": "https://github.com/yusei36/KeePassPasskey/releases/latest/download/KeePassPasskey-{major}.{minor}.{patch}.zip",
+    "website": "https://keepasspasskey.github.io/",
+    "updateUrl": "https://raw.githubusercontent.com/yusei36/KeePassPasskey/master/version.txt",
+    "version": "1.7.1",
+    "sha256": "3aa2836cda0baebb9257b21bac14f97804b96d3e7ff85933bacaefdd7e742555",
+    "pluginName": "KeePassPasskey"
   },
   {
     "id": "kpfloatingpanel",
@@ -1173,6 +1185,7 @@
     "group": "Utilities",
     "download": "https://raw.githubusercontent.com/tdriver/MarkTwain/main/output/MarkTwain.dll",
     "sha256": "95b04062ab4c2d57468ce50a04dcb2dbf516c489fdd4fae7704c72e15fc9fec5",
+    "version": "2.60.1",
     "pluginName": "MarkTwain"
   },
   {
@@ -1502,8 +1515,11 @@
     "similar": [],
     "group": "Utilities",
     "sourceCode": null,
-    "download": null,
-    "website": "http://gogogadgetscott.info/keepass/titledisplay/"
+    "download": "http://gogogadgetscott.info/keepass/titledisplay/TitleDisplay-{major}.{minor}.zip",
+    "website": "http://gogogadgetscott.info/keepass/titledisplay/",
+    "version": "1.4",
+    "sha256": "61cdcebe0992b8d7426880ddb8ad96a5b22f19d9ed5c8a99f13d89c1db918b06",
+    "pluginName": "Title Display"
   },
   {
     "id": "trayrecent",
@@ -1542,7 +1558,7 @@
     "group": "Utilities",
     "sourceCode": null,
     "download": null,
-    "website": null
+    "website": "https://bitbucket.org/schalpat/keepasstruecryptmount"
   },
   {
     "id": "tcauto",
@@ -1559,8 +1575,11 @@
     "similar": [],
     "group": "Utilities",
     "sourceCode": null,
-    "download": null,
-    "website": null
+    "download": "https://sourceforge.net/projects/tcad-kp2/files/TrueCrypt%20AutoDismount%20v.%20{major}.{minor}.{patch}.{revision}/TrueCryptAutoDismount.plgx/download",
+    "website": "https://sourceforge.net/projects/tcad-kp2/",
+    "version": "1.0.0.1",
+    "sha256": "0fa6651eb82c1efaabe496f505e4cecc00fa7be219d6dee9db1eca28c0b3c5ff",
+    "pluginName": "TrueCrypt AutoDismount"
   },
   {
     "id": "certkeyprov",
@@ -1596,8 +1615,11 @@
     "similar": [],
     "group": "Cryptography & Key Providers",
     "sourceCode": null,
-    "download": null,
-    "website": "https://creativeit.eu/en/our-software/keepass-plugins/multi-cert-keyprovider-plugin/"
+    "download": "https://creativeit.eu/download/keepass-plugins/MultiCertKeyProvider/MultiCertKeyProvider-3-20-25-11.plgx",
+    "website": "https://creativeit.eu/en/our-software/keepass-plugins/multi-cert-keyprovider-plugin/",
+    "sha256": "9eac506caa0b2796e3e9b29a62379201d66130cc65d3f1eeeba16cf11d1df88d",
+    "version": "3.20.25.11",
+    "pluginName": "MultiCertKeyProvider"
   },
   {
     "id": "rsacertkeyprov",
@@ -1613,8 +1635,11 @@
     "similar": [],
     "group": "Cryptography & Key Providers",
     "sourceCode": null,
-    "download": null,
-    "website": "https://creativeit.eu/en/our-software/keepass-plugins/rsa-cert-keyprovider-plugin/"
+    "download": "https://creativeit.eu/download/keepass-plugins/RSACertKeyProvider/RSACertKeyProvider-3-20-25-11.plgx",
+    "website": "https://creativeit.eu/en/our-software/keepass-plugins/rsa-cert-keyprovider-plugin/",
+    "sha256": "e186e69f99404b221c5de7bbfe297fc31cc90349d5f75423928ce8055c12a4e2",
+    "version": "3.20.25.11",
+    "pluginName": "RSACertKeyProvider"
   },
   {
     "id": "keymgr",
@@ -1898,8 +1923,11 @@
     "similar": [],
     "group": "Cryptography & Key Providers",
     "sourceCode": null,
-    "download": null,
-    "website": "https://web.archive.org/web/20141019215608/http://dk2.de/logincard-key-provider"
+    "download": "https://web.archive.org/web/20141019215608/http://www.dk2.de/dl/KeePassLoginCard.plgx",
+    "website": "https://web.archive.org/web/20141019215608/http://dk2.de/logincard-key-provider",
+    "sha256": "4e6f5be3da192d0f479d62b8ced25552d2727bc2945dee58d2673e6aba85a226",
+    "version": "0.1.0.0",
+    "pluginName": "LoginCard KeyProvider"
   },
   {
     "id": "tokenengine",
@@ -1948,8 +1976,11 @@
     "similar": [],
     "group": "Cryptography & Key Providers",
     "sourceCode": null,
-    "download": null,
-    "website": "http://gogogadgetscott.info/keepass/twofishcipher/"
+    "download": "http://gogogadgetscott.info/keepass/twofishcipher/TwofishCipher-{major}.{minor}.zip",
+    "website": "http://gogogadgetscott.info/keepass/twofishcipher/",
+    "version": "1.4",
+    "sha256": "a1549af5c3db5d22aaef01539b8851ac5e11ca909bb609f0dcdeebf6dbd9f0b4",
+    "pluginName": "Twofish Cipher"
   },
   {
     "id": "serpentcipher",
@@ -2024,8 +2055,11 @@
     "similar": [],
     "group": "Cryptography & Key Providers",
     "sourceCode": null,
-    "download": null,
-    "website": "https://titasraha.com/multicipher/"
+    "download": "https://sourceforge.net/projects/multicipher-plugin-for-keepass/files/{major}.{minor}/MultiCipher.zip/download",
+    "website": "https://titasraha.com/multicipher/",
+    "version": "2.2",
+    "sha256": "46ac3bb48f2339d5fc3ccf612fb54f20de48c1471372d065c00881ff426b87da",
+    "pluginName": "Multi Cipher"
   },
   {
     "id": "quickunlock",
@@ -2338,7 +2372,9 @@
     "download": "https://github.com/georgoswonkos/ExtendSelectionPlugin/releases/latest/download/ExtendSelectionPlugin-{major}.{minor}.{patch}.{revision}.zip",
     "website": "https://github.com/georgoswonkos/ExtendSelectionPlugin",
     "updateUrl": "https://raw.githubusercontent.com/georgoswonkos/ExtendSelectionPlugin/main/version.txt",
-    "version": "1.0.2.0"
+    "version": "1.0.2.0",
+    "sha256": "2e13112b8591ff41e5e79f44944d96dfe333b3df4ad896738c3f2f1224b625dd",
+    "pluginName": "Extend Selection Plugin"
   },
   {
     "id": "fluentpass",
@@ -2571,6 +2607,7 @@
     "download": "https://raw.githubusercontent.com/berrnd/KeePassAutoTypeCustomFieldPicker/master/AutoTypeCustomFieldPicker.plgx",
     "website": "https://github.com/berrnd/KeePassAutoTypeCustomFieldPicker",
     "sha256": "ad6da9f74907d12b44ce05a9732e753e959337e156d541e114af7821b5bc4da4",
+    "version": "1.0.0.0",
     "pluginName": "AutoTypeCustomFieldPicker"
   },
   {
@@ -3031,6 +3068,7 @@
     "download": "https://sourceforge.net/projects/keesaplogon/files/v_1_1_0_0/KeeSAPLogon.plgx/download",
     "website": "https://sourceforge.net/projects/keesaplogon/",
     "sha256": "17f4703019ff647b93078b7383b7e280b02088397487ae9ccfc7f4c3b12f6edf",
+    "version": "1.1.0.0",
     "pluginName": "KeeSAPLogon"
   },
   {
@@ -3309,8 +3347,11 @@
     "similar": [],
     "group": "Export",
     "sourceCode": null,
-    "download": null,
-    "website": "https://www.secure-exchanges.com/downloads"
+    "download": "https://www.secure-exchanges.com/plugin/keepass/Keepass.{major}.{minor}.{patch}.{revision}.zip",
+    "website": "https://www.secure-exchanges.com/downloads",
+    "version": "1.2.0.0",
+    "sha256": "12e9a08eb177aa285159abc94983b8eab380d9d8e10a2775a39eb50c19c80eb5",
+    "pluginName": "Secure Exchanges Plugin"
   },
   {
     "id": "seclave",
@@ -3656,9 +3697,11 @@
     "description": "By default, KeePass runs natively on most operating systems (i.e. without compatibility layer and without emulation). However, there are special situations where it may be necessary to run KeePass for a different architecture (with compatibility layer or with emulation). For example, if you have an ARM64 operating system and want to use an old plugin that is available only for x64, you need to run KeePass as x64 process (with emulation). KPLauncher allows this.\nKPLauncher can run KeePass as x86 (x86-32), x64 (x86-64) or ARM64 (AArch64) process, provided that the operating system supports it.",
     "similar": [],
     "group": "Utilities",
-    "sourceCode": "https://keepass.info/extensions/v2/kplauncher/KPLauncher-1.2-Source.zip",
-    "download": null,
-    "website": null
+    "sourceCode": "https://keepass.info/extensions/v2/kplauncher/KPLauncher-{major}.{minor}-Source.zip",
+    "download": "https://keepass.info/extensions/v2/kplauncher/KPLauncher-{major}.{minor}.zip",
+    "website": null,
+    "version": "1.2",
+    "sha256": "e079c79b4cf9f0af79e1af916e002b9ceb2969b3546e3e17789e6a123d28fa58"
   },
   {
     "id": "minlock",
@@ -3791,7 +3834,10 @@
     "similar": [],
     "group": "Integration & Transfer",
     "sourceCode": null,
-    "download": null,
-    "website": "https://lechnology.com/software/keeagent/"
+    "download": "https://lechnology.com/wp-content/uploads/2024/05/KeeAgent_v{major}.{minor}.{patch}.zip",
+    "website": "https://lechnology.com/software/keeagent/",
+    "version": "0.13.8",
+    "sha256": "68d46dd6537d3d1aaaee20e99c76c8ab772ca6b2b10b90981f31f7e8c292a376",
+    "pluginName": "KeeAgent"
   }
 ]
