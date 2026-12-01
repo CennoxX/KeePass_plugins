@@ -35,20 +35,71 @@ function extractPlugins(doc) {
     var similar = [...i.querySelectorAll("td")].find(i => i.innerHTML.includes("<em>Similar plugin") || i.innerHTML.includes("<em>See also"));
     similar = similar ? [...similar.querySelectorAll("a")].map(i => i.getAttribute("href").split("#").pop()) : [];
     var note = [...i.querySelectorAll("td")].find(i => i.innerHTML.includes("<em>Note") || i.innerHTML.includes(`<em><span style="color: #BB0000;">Warning:`))?.innerText.replace("Note:", "").replace(" Warning: ", "").trim();
-    var getLink = (node, text) => {
-      var nodes = node.querySelector("td").childNodes;
-      var idx = [...nodes].findIndex(c => c.textContent?.includes(text));
-      return idx == -1 ? null : nodes[idx + (nodes[idx].tagName ? 0 : 1)].getAttribute("href");
-    };
-    var sourceCode = getLink(i, "Download source code") || getLink(i, "[Source Code]");
-    var download = getLink(i, "Download plugin") || getLink(i, "[Download]");
-    var website = getLink(i, "[Website") || getLink(i, "Website]");
-    var formatUrl = (url) => url && !url.startsWith("http") ? "https://keepass.info/" + url : url;
-    download = formatUrl(download);
-    sourceCode = formatUrl(sourceCode);
-    website = formatUrl(website);
+    var { sourceCode, download, website, hints } = classifyLinks(i.querySelector("td"));
     var forks = getForks(i, id, title, language, description, note, similar, group, sourceCode, download);
-    return [{id, title, shortdesc, authors, language, description, note, similar, group, sourceCode, download, website}, ...forks]}).filter(i => i.authors);
+    return [{id, title, shortdesc, authors, language, description, note, similar, group, sourceCode, download, website, hints}, ...forks]}).filter(i => i.authors);
+}
+
+const formatUrl = (url) => url && !url.startsWith("http") ? "https://keepass.info/" + url : url;
+
+/**
+ * Collects the links of a plugin cell in document order (up to a "Fork"
+ * label), each with the text label in front of it, e.g.
+ * "Download 2.x plugin: <a>[v1.2 for KeePass 2.62 and higher]</a>".
+ * URLs in HTML comments are returned as hints (often the source repository).
+ */
+function getCellLinks(cell) {
+  var links = [], comments = [], label = "";
+  var walk = (node) => {
+    for (var c of node.childNodes) {
+      if (c.nodeType == 8) {
+        var u = c.textContent.trim();
+        if (/^https?:\/\/\S+$/.test(u))
+          comments.push(u);
+        continue;
+      }
+      if (c.nodeType == 3) {
+        if (c.textContent.trim())
+          label = c.textContent.replace(/\s+/g, " ").trim();
+        continue;
+      }
+      if (c.nodeType != 1)
+        continue;
+      if (c.tagName == "B" && /Fork/.test(c.textContent))
+        return true;
+      if (c.getAttribute("class") == "extmeta")
+        continue;
+      if (c.tagName == "A") {
+        var href = c.getAttribute("href");
+        if (href && !href.startsWith("#"))
+          links.push({ href: formatUrl(href), text: c.textContent.replace(/\s+/g, " ").trim(), label });
+        label = "";
+        continue;
+      }
+      if (walk(c))
+        return true;
+    }
+    return false;
+  };
+  walk(cell);
+  return { links, comments };
+}
+
+const isPluginFileUrl = (u) => /\.(zip|plgx|dll)([?#]|\/download$|$)/i.test(u);
+
+function classifyLinks(cell) {
+  var { links, comments } = getCellLinks(cell);
+  var context = l => l.label + " " + l.text;
+  // "Download plugin (including source code):" is still the plugin download
+  var isPluginLabel = l => /download\b[^:]*plugin/i.test(l.label);
+  var isSource = l => !isPluginLabel(l) && (/source|[-_ ]src\b/i.test(context(l)) || /[-_]source|[-_]src\b/i.test(l.href.split("/").pop()));
+  var isOld = l => /1\.x|KeePass 1\./i.test(context(l)) && !/2\.x/i.test(context(l));
+  var sourceCode = links.find(l => isSource(l) && (/download|\[source code\]/i.test(context(l)) || isPluginFileUrl(l.href)))?.href ?? null;
+  var candidates = links.filter(l => !isSource(l) && !isOld(l));
+  var download = candidates.find(l => /download\b[^:]*plugin|^download:?$|\[download\]/i.test(l.label) || /\[download\]/i.test(l.text))?.href
+    ?? candidates.find(l => isPluginFileUrl(l.href) && !/help\/|\.html/i.test(l.href))?.href ?? null;
+  var website = links.find(l => /\[[^\]]*website[^\]]*\]/i.test(l.text))?.href ?? null;
+  return { sourceCode, download, website, hints: comments };
 }
 
 function getPluginLists(node, id, description, group){
@@ -96,10 +147,141 @@ async function enrichPluginData(plugins) {
     else if (plugin.website?.includes("sourceforge.net/projects")) {
       plugin = await enrichSourceForgeData(plugin);
     }
+    else if (/bitbucket\.org|codeberg\.org/.test(plugin.website ?? "")) {
+      plugin.download ??= await getRepoDownload(plugin.website);
+    }
+    if (!plugin.download) {
+      try {
+        plugin = await enrichFromOtherSources(plugin);
+      } catch (e) {
+        console.warn(`fallback ${plugin.id}: ${e.message}`);
+      }
+    }
+    delete plugin.hints;
     plugin = await enrichVersionData(plugin);
     plugin = await enrichPluginName(plugin);
     return plugin;
   }));
+}
+
+// ---------------------------------------------------------------------------
+// Fallbacks for entries without a download: URLs in HTML comments on
+// keepass.info (often the source repository) and links on the website.
+// Every candidate file must contain a KeePass plugin.
+// ---------------------------------------------------------------------------
+
+const REPO_URL = /^https?:\/\/(?:www\.)?(github\.com|bitbucket\.org|codeberg\.org)\/([^/#?]+)\/([^/#?]+)|^https?:\/\/sourceforge\.net\/projects\/([^/#?]+)/i;
+
+async function enrichFromOtherSources(plugin) {
+  var candidates = [...(plugin.hints ?? [])];
+  if (plugin.website && !/github\.com|sourceforge\.net/.test(plugin.website))
+    candidates.push(...await getLinksFromWebsite(plugin.website));
+  var norm = s => (s ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
+  var keys = [norm(plugin.title.replace(/\(fork\)/i, "")), norm(plugin.id.replace(/_fork$/, ""))].filter(k => k.length >= 3);
+  var related = u => keys.some(k => norm(decodeURIComponent(u)).includes(k));
+
+  // Direct plugin files: those that look related to the plugin, or the only one
+  var files = [...new Set(candidates.filter(u => isPluginFileUrl(u) && !/[-_ ]?(source|src)\b/i.test(u.split("/").pop())))];
+  var preferred = files.filter(related);
+  for (var url of (preferred.length ? preferred : files.length == 1 ? files : [])) {
+    if (await isPluginDownload(url)) {
+      plugin.download = url;
+      return plugin;
+    }
+  }
+
+  // Repositories: those that look related to the plugin, or the only one
+  var repos = [...new Set(candidates.map(u => u.match(REPO_URL)?.[0]).filter(Boolean))];
+  var preferredRepos = repos.filter(related);
+  for (var repo of (preferredRepos.length ? preferredRepos : repos.length == 1 ? repos : [])) {
+    var found = await getRepoDownload(repo, true);
+    if (found?.download && await isPluginDownload(found.download)) {
+      plugin.download = found.download;
+      plugin.updateUrl ??= found.updateUrl;
+      plugin.sourceCode ??= repo.includes("sourceforge.net") ? null : repo;
+      return plugin;
+    }
+  }
+  return plugin;
+}
+
+async function getLinksFromWebsite(website) {
+  try {
+    var resp = await fetch(website, { headers: { "User-Agent": "KeePass_plugins catalog" }, signal: AbortSignal.timeout(20000) });
+    if (!resp.ok || !/html/i.test(resp.headers.get("content-type") ?? ""))
+      return [];
+    var doc = new DOMParser().parseFromString(await resp.text(), "text/html");
+    return [...doc.querySelectorAll("a[href]")].map(a => {
+      try { return new URL(a.getAttribute("href"), resp.url).href; } catch { return null; }
+    }).filter(u => u && /^https?:/.test(u))
+      // MediaWiki links to the file description page; Special:FilePath serves the file
+      .map(u => u.replace(/\/wiki\/(?:Datei|File|Bild|Image|Fichier|Archivo):([^/?#]+\.(?:zip|plgx|dll))$/i, "/wiki/Special:FilePath/$1"));
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Download URL of the newest plugin file in a repository (GitHub, Bitbucket,
+ * Codeberg, SourceForge). With details, returns {download, updateUrl}.
+ */
+async function getRepoDownload(repoUrl, details = false) {
+  var result = await getRepoDownloadPriv(repoUrl);
+  return details ? result : result?.download ?? null;
+}
+
+async function getRepoDownloadPriv(repoUrl) {
+  var m = repoUrl.match(REPO_URL);
+  if (!m)
+    return null;
+  var pick = urls => {
+    urls = urls.filter(u => !/[-_ .]?(source|src)\b/i.test(decodeURIComponent(u.split("/").pop())));
+    return urls.find(u => /\.plgx$/i.test(u)) ?? urls.find(u => /\.dll$/i.test(u)) ?? urls.find(u => /\.zip$/i.test(u)) ?? null;
+  };
+  try {
+    if (m[4]) {
+      var sf = await enrichSourceForgeData({ website: `https://sourceforge.net/projects/${m[4]}/` });
+      return sf.download && !sf.download.endsWith("/latest/download") ? { download: sf.download } : null;
+    }
+    var [, host, owner, repo] = m;
+    repo = repo.replace(/\.git$/, "");
+    if (/github/i.test(host)) {
+      var gh = await enrichGitHubData({ website: `https://github.com/${owner}/${repo}` });
+      return gh.download ? { download: gh.download, updateUrl: gh.updateUrl } : null;
+    }
+    if (/codeberg/i.test(host)) {
+      var rel = await fetch(`https://codeberg.org/api/v1/repos/${owner}/${repo}/releases/latest`).then(r => r.ok ? r.json() : null);
+      var c = pick(rel?.assets?.map(a => a.browser_download_url) ?? []);
+      return c ? { download: c } : null;
+    }
+    var dls = await fetch(`https://api.bitbucket.org/2.0/repositories/${owner}/${repo}/downloads`).then(r => r.ok ? r.json() : null);
+    var b = pick(dls?.values?.map(v => v.links?.self?.href).filter(Boolean) ?? []);
+    return b ? { download: b } : null;
+  } catch {
+    return null;
+  }
+}
+
+/** GET with a few retries on server errors (GitHub's CDN returns sporadic 5xx). */
+async function fetchWithRetry(url, attempts = 3) {
+  for (var i = 1; ; i++) {
+    var resp = await fetch(url, { headers: { "User-Agent": "KeePass_plugins catalog" }, signal: AbortSignal.timeout(60000) });
+    if (resp.status < 500 || i >= attempts)
+      return resp;
+    await resp.body?.cancel();
+    await new Promise(r => setTimeout(r, 2000 * i));
+  }
+}
+
+async function isPluginDownload(url) {
+  try {
+    var resp = await fetch(url, { headers: { "User-Agent": "KeePass_plugins catalog" }, signal: AbortSignal.timeout(60000) });
+    if (!resp.ok)
+      return false;
+    return pluginsInFile(new Uint8Array(await resp.arrayBuffer()), url).some(c => c.isPlugin);
+  } catch {
+    return false;
+  }
 }
 
 async function enrichGitHubData(plugin) {
@@ -111,9 +293,11 @@ async function enrichGitHubData(plugin) {
     var { default_branch } = await fetch(`https://api.github.com/repos/${repo}`, { headers }).then(r => r.json());
     if (!default_branch)
     {
-      if (plugin.website?.includes("github"))
+      // Only a missing repository is a dead link; a GitHub Pages site
+      // (e.g. https://name.github.io/) is still a valid website.
+      if (/^https:\/\/(www\.)?github\.com\//.test(plugin.website ?? ""))
         plugin.website = null;
-      if (plugin.sourceCode?.includes("github"))
+      if (/^https:\/\/(www\.)?github\.com\//.test(plugin.sourceCode ?? ""))
         plugin.sourceCode = null;
       return plugin;
     }
@@ -152,7 +336,7 @@ async function enrichSourceForgeData(plugin) {
     var file = urls.find(u => u.endsWith(".plgx/download")) ?? urls.find(u => u.endsWith(".dll/download")) ?? urls.find(u => u.endsWith(".zip/download"));
     if (file) {
       plugin.download = file;
-      var version = file.replace(/^.*?\/files\//, "").match(/(\d+(\.\d+){1,3})/)?.[1];
+      var version = safeDecode(file.replace(/^.*?\/files\//, "")).match(/(\d+(\.\d+){1,3})/)?.[1];
       if (version)
         plugin.version = version;
     }
@@ -166,22 +350,30 @@ async function enrichSourceForgeData(plugin) {
  * ".../files/v{major}.{minor}.{patch}/WebAutoType-v{major}.{minor}.{patch}.zip/download".
  * Host, project and repository names are left alone.
  */
+function safeDecode(url) {
+  if (!url)
+    return url;
+  try { return decodeURIComponent(url); } catch { return url; }
+}
+
 function templateVersion(url, version) {
   if (!url || !version)
     return url;
   var m = url.match(/^(.*?\/files\/|.*?\/releases\/(?:latest\/)?download\/|.*\/)(.*)$/);
   var prefix = m ? m[1] : "", rest = m ? m[2] : url;
   var template = version.split(".").map((num, i) => ["{major}", "{minor}", "{patch}", "{revision}"][i] || num).join(".");
-  // only whole version numbers, not e.g. "1.0" inside "11.0.2"
+  // only whole version numbers, not e.g. "1.0" inside "11.0.2"; an escape
+  // like "%20" may directly precede the version
   var escaped = version.replace(/\./g, "\\.");
-  return prefix + rest.replace(new RegExp(`(?<!\\d)(?<!\\d\\.)${escaped}(?!\\d|\\.\\d)`, "g"), template);
+  return prefix + rest.replace(new RegExp(`(?:(?<=%[0-9A-Fa-f]{2})|(?<!\\d)(?<!\\d\\.))${escaped}(?!\\d|\\.\\d)`, "g"), template);
 }
 
 async function enrichVersionData(plugin) {
-  var version = plugin.download?.match(/(\d+(\.\d+){1,3})/)?.[1];
+  // decoded, so "v.%201.0" does not read as "201.0"
+  var version = safeDecode(plugin.download)?.match(/(\d+(\.\d+){1,3})/)?.[1];
   if (version) {
     plugin.version ??= version;
-    if (version == plugin.sourceCode?.match(/(\d+(\.\d+){1,3})/)?.[1]) {
+    if (version == safeDecode(plugin.sourceCode)?.match(/(\d+(\.\d+){1,3})/)?.[1]) {
       plugin.sourceCode = templateVersion(plugin.sourceCode, version);
     }
     if (plugin.download?.includes("github.com")) {
@@ -234,7 +426,7 @@ async function getNameFromDownload(plugin) {
   var url = resolveDownloadUrl(plugin);
   if (!url)
     return null;
-  var resp = await fetch(url, { headers: { "User-Agent": "KeePass_plugins catalog" } });
+  var resp = await fetchWithRetry(url);
   if (!resp.ok)
     throw new Error(`HTTP ${resp.status} for ${url}`);
   var bytes = new Uint8Array(await resp.arrayBuffer());
@@ -249,7 +441,11 @@ async function getNameFromDownload(plugin) {
   // so clients can verify their download.
   var digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
   plugin.sha256 = [...digest].map(b => b.toString(16).padStart(2, "0")).join("");
-  return pickCandidate(candidates, plugin);
+  var picked = pickCandidateObj(candidates, plugin);
+  // No version in the URL: use the file version of the plugin itself
+  if (!plugin.version && picked?.version)
+    plugin.version = picked.version;
+  return picked?.name ?? null;
 }
 
 /** Returns [{name, isPlugin}] for the plugin assemblies in a .plgx/.dll/.zip. */
@@ -268,22 +464,27 @@ function pluginsInFile(bytes, fileName) {
     var product = readVersionString(bytes, "ProductName");
     var baseName = fileName.split(/[\/?#]/).filter(s => /\.dll$/i.test(s)).pop()?.replace(/\.dll$/i, "");
     var name = desc?.trim() || baseName;
-    return name ? [{ name, isPlugin: product?.trim() == "KeePass Plugin" }] : [];
+    var version = readVersionString(bytes, "FileVersion")?.trim().match(/^\d+(\.\d+){0,3}/)?.[0] ?? null;
+    return name ? [{ name, isPlugin: product?.trim() == "KeePass Plugin", version }] : [];
   }
   return [];
 }
 
 function pickCandidate(candidates, plugin) {
+  return pickCandidateObj(candidates, plugin)?.name ?? null;
+}
+
+function pickCandidateObj(candidates, plugin) {
   if (!candidates.length)
     return null;
   // KeePass only loads assemblies whose product name is "KeePass Plugin".
   var plugins = candidates.filter(c => c.isPlugin);
   var list = plugins.length ? plugins : candidates;
   if (list.length == 1)
-    return list[0].name;
+    return list[0];
   var norm = s => (s ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
   var keys = [norm(plugin.title.replace(/\(fork\)/i, "")), norm(plugin.id.replace(/_fork$/, ""))];
-  return (list.find(c => keys.includes(norm(c.name))) ?? list.find(c => keys.some(k => k && norm(c.name).includes(k))) ?? list[0]).name;
+  return list.find(c => keys.includes(norm(c.name))) ?? list.find(c => keys.some(k => k && norm(c.name).includes(k))) ?? list[0];
 }
 
 const isZip = b => b[0] == 0x50 && b[1] == 0x4B && b[2] == 0x03 && b[3] == 0x04;
@@ -334,7 +535,9 @@ function nameFromPlgx(bytes) {
   var normPath = p => p.replace(/\\/g, "/").replace(/^\.\//, "").toLowerCase();
   var csproj = files.find(f => /\.(cs|vb)proj$/i.test(f.path));
   var csprojText = csproj ? read(csproj) : "";
-  var compileItems = [...csprojText.matchAll(/<Compile\s+Include="([^"]+)"/gi)].map(m => normPath(m[1]));
+  // <Compile Include> paths are relative to the project file's folder
+  var csprojDir = csproj ? normPath(csproj.path).replace(/[^/]*$/, "") : "";
+  var compileItems = [...csprojText.matchAll(/<Compile\s+Include="([^"]+)"/gi)].map(m => csprojDir + normPath(m[1]));
   var sources = files.filter(f => /\.(cs|vb)$/i.test(f.path) && (compileItems.length ? compileItems.includes(normPath(f.path)) : true))
     .map(f => ({ path: f.path, text: read(f) }))
     .sort((a, b) => /assemblyinfo/i.test(b.path) - /assemblyinfo/i.test(a.path));
@@ -354,18 +557,21 @@ function nameFromPlgx(bytes) {
     }
     return undefined;
   };
-  var title = undefined, product = undefined;
+  var title = undefined, product = undefined, fileVersion = undefined, asmVersion = undefined;
   for (var f of sources) {
     title ??= attr(f.text, "AssemblyTitle");
     product ??= attr(f.text, "AssemblyProduct");
-    if (title !== undefined && product !== undefined)
-      break;
+    fileVersion ??= attr(f.text, "AssemblyFileVersion");
+    asmVersion ??= attr(f.text, "AssemblyVersion");
   }
+  // KeePass shows the file version; it defaults to the assembly version.
+  // Wildcards ("1.0.*") are resolved at compile time, so they are useless here.
+  var version = [fileVersion, asmVersion].find(v => v && /^\d+(\.\d+){0,3}$/.test(v.trim()))?.trim() ?? null;
   if (!title?.trim()) {
     // KeePass falls back to the assembly's file name
     title = csprojText.match(/<AssemblyName>([^<]+)<\/AssemblyName>/i)?.[1] || baseName;
   }
-  return title ? { name: title.trim(), isPlugin: product == null || product.trim() == "KeePass Plugin" } : null;
+  return title ? { name: title.trim(), isPlugin: product == null || product.trim() == "KeePass Plugin", version } : null;
 }
 
 /** Reads a string (e.g. "FileDescription") from a PE file's version resource. */
