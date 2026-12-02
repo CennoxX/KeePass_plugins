@@ -385,8 +385,8 @@
     "download": "https://github.com/KoenZomers/KeePassOneDriveSync/releases/latest/download/KeeOneDriveSync-{major}.{minor}.{patch}.{revision}.plgx",
     "website": "https://github.com/KoenZomers/KeePassOneDriveSync",
     "updateUrl": "https://raw.githubusercontent.com/KoenZomers/KeePassOneDriveSync/master/version.txt",
-    "version": "3.3.4.0",
-    "sha256": "950b20b7d83ef87cc5a44296a26466b21124ad96daf96e77f0bf970dd6c38d93",
+    "version": "3.3.5.0",
+    "sha256": "7573cf2a7cd23c46be2450ec31fada961afb723fe858b4f0e3c79f26242920d5",
     "pluginName": "KoenZomers.KeePass.OneDriveSync"
   },
   {
@@ -765,8 +765,8 @@
     "download": "https://github.com/KeePassFerry/KeePassFerry/releases/latest/download/KeePassFerry-Plugin-{major}.{minor}.{patch}.zip",
     "website": "https://github.com/KeePassFerry/KeePassFerry",
     "updateUrl": "https://raw.githubusercontent.com/KeePassFerry/KeePassFerry/main/version.txt",
-    "version": "1.0.42",
-    "sha256": "ab58142052c54d0443b704282f1e38d87e3861a7cae99dabff3bee3983f30233",
+    "version": "1.0.44",
+    "sha256": "6fe34f272bb9ba548f50ceb4f51d3b8a85a73826abd4599a259154fc4e75ec71",
     "pluginName": "KeePassFerry"
   },
   {
@@ -1478,8 +1478,11 @@
     "similar": [],
     "group": "Auto-Type",
     "sourceCode": null,
-    "download": null,
-    "website": "http://niki.hammler.net/wiki/KeePass#TAN_Placeholder"
+    "download": "http://niki.hammler.net/wiki/Special:FilePath/TAN_Placeholder-v{major}.{minor}.zip",
+    "website": "http://niki.hammler.net/wiki/KeePass#TAN_Placeholder",
+    "version": "1.1",
+    "sha256": "056b18d609c0c49f74df47e5fc28323795d5ef2e267ae84ec74982cb12a4024c",
+    "pluginName": "TAN Placeholder"
   },
   {
     "id": "teamvwammyy",
@@ -2543,8 +2546,11 @@
     ],
     "group": "Auto-Type",
     "sourceCode": null,
-    "download": null,
-    "website": "http://niki.hammler.net/wiki/KeePass#TCATO_Placeholder"
+    "download": "http://niki.hammler.net/wiki/Special:FilePath/TCATO_Placeholder_v{major}.{minor}.zip",
+    "website": "http://niki.hammler.net/wiki/KeePass#TCATO_Placeholder",
+    "version": "1.2",
+    "sha256": "2761344b9905b4d00415bf446fff40f1267bf52b6c15c714140ba8589f957032",
+    "pluginName": "TCATO Placeholder"
   },
   {
     "id": "tgltcato",
