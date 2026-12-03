@@ -765,8 +765,8 @@
     "download": "https://github.com/KeePassFerry/KeePassFerry/releases/latest/download/KeePassFerry-Plugin-{major}.{minor}.{patch}.zip",
     "website": "https://github.com/KeePassFerry/KeePassFerry",
     "updateUrl": "https://raw.githubusercontent.com/KeePassFerry/KeePassFerry/main/version.txt",
-    "version": "1.0.44",
-    "sha256": "6fe34f272bb9ba548f50ceb4f51d3b8a85a73826abd4599a259154fc4e75ec71",
+    "version": "1.0.46",
+    "sha256": "e16e0eec947360ca9e11d438d2207da09c35da94927d68e6e6f3809d0ebba7f3",
     "pluginName": "KeePassFerry"
   },
   {
@@ -879,8 +879,8 @@
     "download": "https://github.com/yusei36/KeePassPasskey/releases/latest/download/KeePassPasskey-{major}.{minor}.{patch}.zip",
     "website": "https://keepasspasskey.github.io/",
     "updateUrl": "https://raw.githubusercontent.com/yusei36/KeePassPasskey/master/version.txt",
-    "version": "1.7.1",
-    "sha256": "3aa2836cda0baebb9257b21bac14f97804b96d3e7ff85933bacaefdd7e742555",
+    "version": "1.8.0",
+    "sha256": "2035d17ee996ea9c9554c29fdd7d6ef8f3d32b7ac4c7dcf938c5477d73aa8906",
     "pluginName": "KeePassPasskey"
   },
   {
@@ -2421,8 +2421,8 @@
     "download": "https://github.com/WestMc002/KeePass-Fluent-Theme/releases/latest/download/FluentTheme.dll",
     "website": "https://github.com/WestMc002/KeePass-Fluent-Theme",
     "updateUrl": "https://raw.githubusercontent.com/WestMc002/KeePass-Fluent-Theme/main/keepass.version",
-    "version": "1.45.2026.1130",
-    "sha256": "95db3905a3613e5207b19fa914e4919c8e3714ed08b644407669789ce09817cb",
+    "version": "1.46.2026.1202",
+    "sha256": "4222940dedf8eb3a6e34ddd2ccc90ed65ba44dd7dc7ed58bc72b98a52d2ec17e",
     "pluginName": "Fluent Theme"
   },
   {
